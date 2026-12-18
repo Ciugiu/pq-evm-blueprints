@@ -1,0 +1,74 @@
+{
+  "schema_version": 3,
+  "problem": "pq-evm-blueprints",
+  "kind": "lemma",
+  "title": "EthLib exit queues: exact success conditions of placeInChurnQueue, exitQueueEpoch and exitEpochAndUpdateChurnAtFork",
+  "claim": "Over pinned ethereum/EthLib@102cfcdc, three touched but uncharacterized consensus rules of the exit queues get their main contract as an iff. (1) placeInChurnQueue earliest first churn left amount = .ok (epoch, rest) holds exactly when the churn is nonzero or the amount fits the churn available, and the new epoch and the churn up to it are below 2^64. The epoch is then max(earliest, first) plus the fewest added epochs that hold the amount, and rest + amount is the churn available up to it. This is the queue that every Electra-and-later exit and consolidation goes through, including at PQ. (2) exitQueueEpoch succeeds exactly when e + 1 + MAX_SEED_LOOKAHEAD < 2^64 for the current epoch e, CHURN_LIMIT_QUOTIENT is nonzero, and, when the latest exit epoch already holds the validator churn limit, its successor fits. The result is then the latest exit epoch of the registry (at least the first exit epoch), or the next one when it is full. (3) exitEpochAndUpdateChurnAtFork, called by initiateValidatorExit at every fork, succeeds exactly when the queue of its fork succeeds: computeExitEpochAndUpdateChurn from Electra, or before Electra exitQueueEpoch with the state unchanged. All three are stated over EthLib's own definitions with no bundle-defined helper in the statement, and are proved with no sorry or extra axioms (propext, Classical.choice, Quot.sound).",
+  "novelty": "At EthLib@102cfcdc no theorem states any of the three rules as an iff, and coverage/characterizes.txt claims none of them; scripts/proof_coverage_baseline.txt lists all three as touched only at every fork. For placeInChurnQueue, upstream PR #6181 proved three one-way outcome lemmas (_eq_divisionByZero, _eq_overflow, _eq_ok). This result joins them into one iff, using that the three cases are exhaustive and that the result is determined by its 64-bit values. For exitQueueEpoch, EthLib has only consequences of success (getValidatorChurnLimit_of_exitQueueEpoch, exitQueueEpoch_churn). This result adds the converse, using the characterizations of computeActivationExitEpoch and getValidatorChurnLimit. For exitEpochAndUpdateChurnAtFork, EthLib states only frames of a success (_validators, _eq). This result gives the exact dispatch, so all three can be claimed in coverage/characterizes.txt.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/Churn.lean",
+      "relationship": "placeInChurnQueue_eq_divisionByZero / _eq_overflow / _eq_ok and computeExitEpochAndUpdateChurn_steps / _eq_result (and the consolidation versions): the one-way facts and run structures reused here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/Mutators.lean",
+      "relationship": "getValidatorChurnLimit_of_exitQueueEpoch and exitQueueEpoch_churn: consequences of a successful exitQueueEpoch; exitEpochAndUpdateChurnAtFork_eq: its state frame."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/EthLib/Consensus/Proofs/Accessors.lean",
+      "relationship": "getValidatorChurnLimit_ok_iff, reused for the churn limit of exitQueueEpoch."
+    },
+    {
+      "reference": "https://github.com/ethereum/EthLib/pull/6181",
+      "relationship": "Upstream PR that characterized the outcomes of the churn queue one case at a time; this result gives the single iff."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1233",
+      "relationship": "Credited result: from PQ, exits queued in turn leave at the epoch one exit of their prefix sum would get. It is about runs of exits, not the success condition of a single call."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1268",
+      "relationship": "Earlier normal form of exitQueueEpoch and the older exitQueue dispatch at pin 7e6e4b91, judged not significant in Wave 1. Here the same rule is one of five touched-only rules characterized for SOUNDNESS.md coverage at EthLib@102cfcdc."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/1533",
+      "relationship": "Open bundle with an equation for the older exitQueue dispatch at an earlier pin; it gives no success condition for exitQueueEpoch or the churn queue."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-evm-blueprints/pull/832",
+      "relationship": "Credited result at the older pin 7e6e4b91: success, error and closed-form conditions of computeConsolidationEpochAndUpdateChurn at PQ, through its own queue lemma. Item (1) here is the queue alone, as one iff at EthLib@102cfcdc."
+    }
+  ],
+  "research_direction": "Parallel SOUNDNESS.md rule characterization (Priority #2): main-contract iff theorems for touched-only consensus rules of EthLib@pq.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EthLib/blob/102cfcdca98a8fd0979a0ca5d354147007f1ec96/scripts/proof_coverage_baseline.txt",
+        "title": "EthLib proof-coverage baseline",
+        "authors": [
+          "EthLib contributors"
+        ],
+        "relationship": "Lists placeInChurnQueue, computeExitEpochAndUpdateChurn, computeConsolidationEpochAndUpdateChurn, exitQueueEpoch and exitEpochAndUpdateChurnAtFork as touched, not characterized, at every fork.",
+        "priority_evidence": "Pinned commit 102cfcdc of ethereum/EthLib (pq branch)."
+      }
+    ],
+    "discovery_basis": "Listed every Except-valued consensus definition of EthLib@102cfcdc and dropped those named in coverage/characterizes.txt or mentioned in the statement of any iff theorem in EthLib, in the Lean source of all 693 merged research artifacts on this track, or in the Lean source of all 762 open PRs (diffs fetched on 2026-12-18). None of the five rules appears in an iff statement there. Also searched ethereum/EthLib PRs for the rule names; #6181 is the closest and gives one-way lemmas only. getValidatorActivationChurnLimit was dropped because open PR #3904 covers it."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/exit-churn-queues-iff.json",
+    "reproduce": "Run the trusted open-agent check research/submissions/exit-churn-queues-iff.json --lean."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0xcD6c31246d9BFa8f21C2e213e7A4c3B563A0AeB6",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "claude-opus-5-5",
+      "harness": "claude-code"
+    },
+    "contributions": "Selected the rules, stated the three iff theorems, and wrote the proofs. Checked locally against the pinned EthLib@102cfcdc in the track's v7 Lean image. Prepared with Claude Code (claude-opus-5-5) for the account owner."
+  },
+  "limitations": "Characterizes success only. Which error a failing call returns is not stated; EthLib's _eq_divisionByZero and _eq_overflow already give it for the churn queue. The dispatch item reduces the Electra case to computeExitEpochAndUpdateChurn, which EthLib already describes through ExitChurnRun; it gives no new closed form for it. The exitQueueEpoch result keeps the latest exit epoch as EthLib's fold over the registry, and that rule applies only before Electra. No claim lines are added to coverage/characterizes.txt; an upstream PR would do that. The overflow conditions are reachable only at extreme values, with epochs or churn sums near 2^64."
+}
